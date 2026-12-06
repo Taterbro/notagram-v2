@@ -149,7 +149,7 @@ func (h Handler) Signup(c *gin.Context) {
 			api.Error(c, http.StatusInternalServerError, "something went horribly wrong", nil)
 			return
 		}
-		accessToken, err := auth_service.GenerateUserToken(createdUser.ID, *h.cfg, auth_service.Accesss)
+		accessToken, err := auth_service.GenerateUserToken(createdUser.ID, *h.cfg, auth_service.Access)
 		if err != nil {
 			slog.Error("error while generating access token", "err", err, "user_id", createdUser.ID)
 			api.Error(c, http.StatusInternalServerError, "something went horribly wrong", nil)
@@ -222,7 +222,7 @@ func (h Handler) Signin(c *gin.Context) {
 		return
 	}
 
-	accessToken, err := auth_service.GenerateUserToken(user.ID, *h.cfg, auth_service.Accesss)
+	accessToken, err := auth_service.GenerateUserToken(user.ID, *h.cfg, auth_service.Access)
 	if err != nil {
 		slog.Error("error while generating access token", "err", err, "user_id", user.ID)
 		api.Error(c, http.StatusInternalServerError, "something went horribly wrong", nil)
@@ -263,7 +263,7 @@ func (h Handler) Refresh(c *gin.Context) {
 		return
 	}
 
-	accessToken, err := auth_service.GenerateUserToken(userID.(uuid.UUID), *h.cfg, auth_service.Accesss)
+	accessToken, err := auth_service.GenerateUserToken(userID.(uuid.UUID), *h.cfg, auth_service.Access)
 	if err != nil {
 		slog.Error("error while generating access token", "err", err, "user_id", userID)
 		api.Error(c, http.StatusInternalServerError, "something went horribly wrong", nil)
