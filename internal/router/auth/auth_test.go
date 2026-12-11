@@ -38,18 +38,18 @@ func (f *fakeRedis) Get(ctx context.Context, key string) *redis.StringCmd {
 }
 
 type fakeQuerier struct {
-	getUserErr            error
-	getUserResult         models.User
-	getUserByIDErr        error
-	getUserByIDResult     models.User
-	createUserResult      models.User
-	createUserErr         error
-	createEncErr          error
-	updateUserPasswordErr     error
-	updateEncryptionErr       error
-	getEncryptionByUserIDErr  error
-	getEncryptionByUserIDRes  models.UserEncryption
-	deletedUserID             uuid.UUID
+	getUserErr               error
+	getUserResult            models.User
+	getUserByIDErr           error
+	getUserByIDResult        models.User
+	createUserResult         models.User
+	createUserErr            error
+	createEncErr             error
+	updateUserPasswordErr    error
+	updateEncryptionErr      error
+	getEncryptionByUserIDErr error
+	getEncryptionByUserIDRes models.UserEncryption
+	deletedUserID            uuid.UUID
 
 	updatePasswordCalls []models.UpdateUserPasswordParams
 }
@@ -94,15 +94,6 @@ func validSignupBody() SignupBody {
 			Version:     19,
 		},
 		EncryptedMasterKeyPW: "encrypted-key-pw-blob",
-		RecoveryPhrase:       "correct horse battery staple",
-		RecoverySalt:         "recoverysaltvalue",
-		RecoveryParams: CryptoParams{
-			Memory:      65536,
-			Iterations:  3,
-			Parallelism: 4,
-			Version:     19,
-		},
-		EncryptedMasterKeyRec: "encrypted-key-rec-blob",
 	}
 }
 func testConfig() *config.Config {

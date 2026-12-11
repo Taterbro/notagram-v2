@@ -14,10 +14,8 @@ func RegisterRoutes(r *gin.RouterGroup, cfg *config.Config, db *sql.DB, redis Re
 	h := NewHandler(cfg, q, redis)
 
 	r.POST("/signup", h.Signup)
-	r.POST("/signin", h.Signin)
+	r.POST("/signin", rateLimit, h.Signin)
 	r.POST("/logout", middleware.RequireTokenType(cfg, middleware.Refresh, redis), h.Logout)
 	r.POST("/refresh", middleware.RequireTokenType(cfg, middleware.Refresh, redis), h.Refresh)
 	r.POST("/password/change", middleware.RequireTokenType(cfg, middleware.Access, redis), h.UpdatePassword)
-	r.POST("/password/recovery", rateLimit, h.UpdatePasswordWithRecoveryPhrase)
-	r.POST("/keys/recovery", rateLimit, h.GetRecoveryKey)
 }

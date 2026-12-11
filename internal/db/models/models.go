@@ -12,6 +12,28 @@ import (
 	"github.com/google/uuid"
 )
 
+type Post struct {
+	ID                uuid.UUID
+	UserID            uuid.UUID
+	EncryptedTitle    sql.NullString
+	EncryptedCaption  sql.NullString
+	EncryptedMood     sql.NullString
+	EncryptedEntryKey string
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+}
+
+type PostFile struct {
+	ID               uuid.UUID
+	PostID           uuid.UUID
+	FileIndex        int32
+	ObjectKey        string
+	MimeType         string
+	FileSize         int64
+	EncryptedFileKey string
+	CreatedAt        time.Time
+}
+
 type User struct {
 	ID           uuid.UUID
 	Email        string
@@ -22,14 +44,10 @@ type User struct {
 }
 
 type UserEncryption struct {
-	UserID                uuid.UUID
-	PasswordSalt          string
-	PasswordParams        json.RawMessage
-	EncryptedMasterKeyPw  string
-	RecoverySalt          string
-	RecoveryParams        json.RawMessage
-	EncryptedMasterKeyRec string
-	RecoveryHash          string
-	CreatedAt             time.Time
-	UpdatedAt             time.Time
+	UserID               uuid.UUID
+	PasswordSalt         string
+	PasswordParams       json.RawMessage
+	EncryptedMasterKeyPw string
+	CreatedAt            time.Time
+	UpdatedAt            time.Time
 }

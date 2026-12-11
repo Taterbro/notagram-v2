@@ -14,19 +14,15 @@ import (
 
 const createEncryption = `-- name: CreateEncryption :one
 INSERT INTO user_encryption(
-    user_id, password_salt, password_params, encrypted_master_key_pw, recovery_salt, recovery_params, encrypted_master_key_rec, recovery_hash
-) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING user_id, password_salt, password_params, encrypted_master_key_pw, recovery_salt, recovery_params, encrypted_master_key_rec, recovery_hash, created_at, updated_at
+    user_id, password_salt, password_params, encrypted_master_key_pw
+) VALUES ($1,$2,$3,$4) RETURNING user_id, password_salt, password_params, encrypted_master_key_pw, created_at, updated_at
 `
 
 type CreateEncryptionParams struct {
-	UserID                uuid.UUID
-	PasswordSalt          string
-	PasswordParams        json.RawMessage
-	EncryptedMasterKeyPw  string
-	RecoverySalt          string
-	RecoveryParams        json.RawMessage
-	EncryptedMasterKeyRec string
-	RecoveryHash          string
+	UserID               uuid.UUID
+	PasswordSalt         string
+	PasswordParams       json.RawMessage
+	EncryptedMasterKeyPw string
 }
 
 func (q *Queries) CreateEncryption(ctx context.Context, arg CreateEncryptionParams) (UserEncryption, error) {
@@ -35,10 +31,6 @@ func (q *Queries) CreateEncryption(ctx context.Context, arg CreateEncryptionPara
 		arg.PasswordSalt,
 		arg.PasswordParams,
 		arg.EncryptedMasterKeyPw,
-		arg.RecoverySalt,
-		arg.RecoveryParams,
-		arg.EncryptedMasterKeyRec,
-		arg.RecoveryHash,
 	)
 	var i UserEncryption
 	err := row.Scan(
@@ -46,10 +38,6 @@ func (q *Queries) CreateEncryption(ctx context.Context, arg CreateEncryptionPara
 		&i.PasswordSalt,
 		&i.PasswordParams,
 		&i.EncryptedMasterKeyPw,
-		&i.RecoverySalt,
-		&i.RecoveryParams,
-		&i.EncryptedMasterKeyRec,
-		&i.RecoveryHash,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -57,7 +45,7 @@ func (q *Queries) CreateEncryption(ctx context.Context, arg CreateEncryptionPara
 }
 
 const getEncryptionByUserID = `-- name: GetEncryptionByUserID :one
-SELECT user_id, password_salt, password_params, encrypted_master_key_pw, recovery_salt, recovery_params, encrypted_master_key_rec, recovery_hash, created_at, updated_at FROM user_encryption WHERE user_id = $1
+SELECT user_id, password_salt, password_params, encrypted_master_key_pw, created_at, updated_at FROM user_encryption WHERE user_id = $1
 `
 
 func (q *Queries) GetEncryptionByUserID(ctx context.Context, userID uuid.UUID) (UserEncryption, error) {
@@ -68,10 +56,6 @@ func (q *Queries) GetEncryptionByUserID(ctx context.Context, userID uuid.UUID) (
 		&i.PasswordSalt,
 		&i.PasswordParams,
 		&i.EncryptedMasterKeyPw,
-		&i.RecoverySalt,
-		&i.RecoveryParams,
-		&i.EncryptedMasterKeyRec,
-		&i.RecoveryHash,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)

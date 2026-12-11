@@ -61,16 +61,12 @@ type CryptoParams struct {
 }
 
 type SignupBody struct {
-	Email                 string       `json:"email" binding:"required,email"`
-	Moniker               string       `json:"moniker"`
-	Password              string       `json:"password" binding:"required,min=8"`
-	PasswordSalt          string       `json:"password_salt" binding:"required"`
-	PasswordParams        CryptoParams `json:"password_params" binding:"required"`
-	EncryptedMasterKeyPW  string       `json:"encrypted_master_key_pw" binding:"required"`
-	RecoveryPhrase        string       `json:"recovery_phrase" binding:"required"`
-	RecoverySalt          string       `json:"recovery_salt" binding:"required"`
-	RecoveryParams        CryptoParams `json:"recovery_params" binding:"required"`
-	EncryptedMasterKeyRec string       `json:"encrypted_master_key_rec" binding:"required"`
+	Email                string       `json:"email" binding:"required,email"`
+	Moniker              string       `json:"moniker"`
+	Password             string       `json:"password" binding:"required,min=8"`
+	PasswordSalt         string       `json:"password_salt" binding:"required"`
+	PasswordParams       CryptoParams `json:"password_params" binding:"required"`
+	EncryptedMasterKeyPW string       `json:"encrypted_master_key_pw" binding:"required"`
 }
 type UserResponse struct {
 	ID        string `json:"id"`
@@ -113,12 +109,6 @@ func (h Handler) Signup(c *gin.Context) {
 			api.Error(c, http.StatusInternalServerError, "something went horribly wrong", nil)
 			return
 		}
-		recoveryHash, err := bcrypt.GenerateFromPassword([]byte(req.RecoveryPhrase), 12)
-		if err != nil {
-			slog.Error("error while hashing recovery phrase", "bcryptError", err)
-			api.Error(c, http.StatusInternalServerError, "something went horribly wrong", nil)
-			return
-		}
 		createdUser, err := h.q.CreateUser(c, models.CreateUserParams{Email: strings.ToLower(req.Email), Moniker: sql.NullString{String: req.Moniker, Valid: true}, PasswordHash: string(bytes)})
 		if err != nil {
 			slog.Error("error while creating user account", "db_error", err, "user_email", req.Email, "user_moniker", req.Moniker, "password_hash", string(bytes))
@@ -132,14 +122,7 @@ func (h Handler) Signup(c *gin.Context) {
 			return
 		}
 
-		r, err := json.Marshal(req.RecoveryParams)
-		if err != nil {
-			slog.Error("error while marshalling user recovery params to json", "marshall_error", err)
-			api.Error(c, http.StatusInternalServerError, "something went horribly wrong", nil)
-			return
-		}
-
-		_, err = h.q.CreateEncryption(c, models.CreateEncryptionParams{UserID: createdUser.ID, PasswordSalt: req.PasswordSalt, PasswordParams: j, EncryptedMasterKeyPw: req.EncryptedMasterKeyPW, RecoverySalt: req.RecoverySalt, RecoveryParams: r, EncryptedMasterKeyRec: req.EncryptedMasterKeyRec, RecoveryHash: string(recoveryHash)})
+		_, err = h.q.CreateEncryption(c, models.CreateEncryptionParams{UserID: createdUser.ID, PasswordSalt: req.PasswordSalt, PasswordParams: j, EncryptedMasterKeyPw: req.EncryptedMasterKeyPW})
 		if err != nil {
 			err = h.q.DeleteUserByID(c, createdUser.ID)
 			if err != nil {
@@ -361,134 +344,6 @@ func (h Handler) UpdatePassword(c *gin.Context) {
 	}
 
 	c.Status(http.StatusNoContent)
-}
-
-type GetRecoveryKeyBody struct {
-	RecoveryPhrase string `json:"recovery_phrase" binding:"required"`
-	Email          string `json:"email" binding:"required,email"`
-}
-
-// I don't really know why I made this handler, I can't remember what my thought process was here
-func (h Handler) GetRecoveryKey(c *gin.Context) {
-	var req GetRecoveryKeyBody
-	if err := c.ShouldBindJSON(&req); err != nil {
-		errs := utils.FormatValidationErrors(err)
-		api.Error(c, http.StatusBadRequest, "invalid body", errs)
-		return
-	}
-	if req.Email == "" {
-		api.Error(c, http.StatusBadRequest, "no email in query params", nil)
-		return
-	}
-	user, err := h.q.GetUserByEmail(c, req.Email)
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			api.Success(c, http.StatusOK, map[string]string{"recovery_master_key": uuid.NewString()})
-			return
-		} else {
-			slog.Error("error while getting user by email", "err", err)
-			api.Error(c, http.StatusInternalServerError, "something went horribly wrong", nil)
-			return
-		}
-	}
-	recovery, err := h.q.GetEncryptionByUserID(c, user.ID)
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			slog.Info("missing encryption data??", "user_id", user.ID)
-			api.Error(c, http.StatusNotFound, "no user encryption data found for some reason", nil)
-			return
-		} else {
-			slog.Error("error while getting user's encryption data", "err", err)
-			api.Error(c, http.StatusInternalServerError, "something went horribly wrong", nil)
-			return
-		}
-	}
-	if err := bcrypt.CompareHashAndPassword([]byte(recovery.RecoveryHash), []byte(req.RecoveryPhrase)); err != nil {
-		api.Error(c, http.StatusUnauthorized, "invalid recovery phrase", nil)
-		return
-	}
-	api.Success(c, http.StatusOK, map[string]string{"recovery_master_key": recovery.EncryptedMasterKeyRec})
-}
-
-type RecoverPasswordBody struct {
-	Email                   string       `json:"email" binding:"required,email"`
-	RecoveryPhrase          string       `json:"recovery_phrase" binding:"required"`
-	NewPassword             string       `json:"new_password" binding:"required,min=8"`
-	NewPasswordSalt         string       `json:"new_password_salt" binding:"required"`
-	NewPasswordParams       CryptoParams `json:"new_password_params" binding:"required"`
-	NewEncryptedMasterKeyPw string       `json:"new_encrypted_master_key_pw" binding:"required"`
-}
-
-func (h Handler) UpdatePasswordWithRecoveryPhrase(c *gin.Context) {
-	var req RecoverPasswordBody
-	if err := c.ShouldBindJSON(&req); err != nil {
-		errs := utils.FormatValidationErrors(err)
-		api.Error(c, http.StatusBadRequest, "invalid body", errs)
-		return
-	}
-
-	user, err := h.q.GetUserByEmail(c, strings.ToLower(req.Email))
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			api.Success(c, http.StatusOK, map[string]string{"recovery_master_key": uuid.NewString()})
-			return
-		} else {
-			slog.Error("error while getting user by email", "err", err)
-			api.Error(c, http.StatusInternalServerError, "something went horribly wrong", nil)
-			return
-		}
-	}
-
-	recovery, err := h.q.GetEncryptionByUserID(c, user.ID)
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			slog.Info("missing encryption data??", "user_id", user.ID)
-			api.Error(c, http.StatusNotFound, "no user encryption data found for some reason", nil)
-			return
-		} else {
-			slog.Error("error while getting user's encryption data", "err", err)
-			api.Error(c, http.StatusInternalServerError, "something went horribly wrong", nil)
-			return
-		}
-	}
-
-	if err := bcrypt.CompareHashAndPassword([]byte(recovery.RecoveryHash), []byte(req.RecoveryPhrase)); err != nil {
-		api.Error(c, http.StatusUnauthorized, "invalid recovery phrase", nil)
-		return
-	}
-
-	newHash, err := bcrypt.GenerateFromPassword([]byte(req.NewPassword), 12)
-	if err != nil {
-		slog.Error("error while hashing new password", "bcryptError", err)
-		api.Error(c, http.StatusInternalServerError, "something went horribly wrong", nil)
-		return
-	}
-
-	params, err := json.Marshal(req.NewPasswordParams)
-	if err != nil {
-		slog.Error("error while marshalling new password params to json", "marshall_error", err)
-		api.Error(c, http.StatusInternalServerError, "something went horribly wrong", nil)
-		return
-	}
-
-	if err := h.q.UpdateUserPassword(c, models.UpdateUserPasswordParams{ID: user.ID, PasswordHash: string(newHash)}); err != nil {
-		slog.Error("error while updating user password", "db_error", err, "user_id", user.ID)
-		api.Error(c, http.StatusInternalServerError, "something went horribly wrong", nil)
-		return
-	}
-
-	err = h.q.UpdateEncryption(c, models.UpdateEncryptionParams{UserID: user.ID, PasswordSalt: req.NewPasswordSalt, PasswordParams: params, EncryptedMasterKeyPw: req.NewEncryptedMasterKeyPw})
-	if err != nil {
-		rollbackErr := h.q.UpdateUserPassword(c, models.UpdateUserPasswordParams{ID: user.ID, PasswordHash: user.PasswordHash})
-		if rollbackErr != nil {
-			slog.Error("failed to restore password hash after encryption update failure", "err", rollbackErr, "user_id", user.ID)
-		}
-		slog.Error("error while updating user encryption keys", "db_error", err, "user_id", user.ID)
-		api.Error(c, http.StatusInternalServerError, "something went horribly wrong", nil)
-		return
-	}
-
-	api.Success(c, http.StatusOK, nil)
 }
 
 func (h Handler) ResetPassword(c *gin.Context) {
