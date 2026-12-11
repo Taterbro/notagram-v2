@@ -10,5 +10,7 @@ goose-down:
 	$(GOOSE) down
 goose-create:
 	goose -dir $(MIGRATIONS) create $(NAME) sql
+goose-reset:
+	$(GOOSE) reset
 build:
 	go build cmd/server/main.go

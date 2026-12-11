@@ -260,14 +260,6 @@ type LogoutBody struct {
 	RefreshToken string `json:"refresh_token" binding:"required"`
 }
 
-type UpdatePasswordBody struct {
-	CurrentPassword         string       `json:"current_password" binding:"required"`
-	NewPassword             string       `json:"new_password" binding:"required,min=8"`
-	NewPasswordSalt         string       `json:"new_password_salt" binding:"required"`
-	NewPasswordParams       CryptoParams `json:"new_password_params" binding:"required"`
-	NewEncryptedMasterKeyPw string       `json:"new_encrypted_master_key_pw" binding:"required"`
-}
-
 func (h Handler) Logout(c *gin.Context) {
 	exp := c.GetFloat64("exp")
 	jti := c.GetString("jti")
@@ -280,6 +272,14 @@ func (h Handler) Logout(c *gin.Context) {
 	}
 
 	api.Success(c, http.StatusOK, nil)
+}
+
+type UpdatePasswordBody struct {
+	CurrentPassword         string       `json:"current_password" binding:"required"`
+	NewPassword             string       `json:"new_password" binding:"required,min=8"`
+	NewPasswordSalt         string       `json:"new_password_salt" binding:"required"`
+	NewPasswordParams       CryptoParams `json:"new_password_params" binding:"required"`
+	NewEncryptedMasterKeyPw string       `json:"new_encrypted_master_key_pw" binding:"required"`
 }
 
 func (h Handler) UpdatePassword(c *gin.Context) {
@@ -308,7 +308,7 @@ func (h Handler) UpdatePassword(c *gin.Context) {
 	}
 
 	if err := bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(req.CurrentPassword)); err != nil {
-		api.Error(c, http.StatusBadRequest, "current password is incorrect", nil)
+		api.Error(c, http.StatusBadRequest, "authorization failed; current password is incorrect", nil)
 		return
 	}
 
@@ -344,17 +344,4 @@ func (h Handler) UpdatePassword(c *gin.Context) {
 	}
 
 	c.Status(http.StatusNoContent)
-}
-
-func (h Handler) ResetPassword(c *gin.Context) {
-	/*
-		This feature is still in dev because it requires sending emails.
-		The way it works is
-		- User requests reset with their email attached
-		- NGram generates a code, stores it in cache with their user-id and a password-reset prefix as key and sends code to their email address
-		- they enter the code and password
-		- if valid, reset and consume code so it's one time use
-		- if invalid, error
-		- password is reset
-	*/
 }

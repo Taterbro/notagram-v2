@@ -51,16 +51,21 @@ type fakeQuerier struct {
 	getEncryptionByUserIDRes models.UserEncryption
 	deletedUserID            uuid.UUID
 
+	getUserEmailArg string
+	createUserArg   models.CreateUserParams
+
 	updatePasswordCalls []models.UpdateUserPasswordParams
 }
 
 func (f *fakeQuerier) GetUserByEmail(ctx context.Context, email string) (models.User, error) {
+	f.getUserEmailArg = email
 	return f.getUserResult, f.getUserErr
 }
 func (f *fakeQuerier) GetUserByID(ctx context.Context, id uuid.UUID) (models.User, error) {
 	return f.getUserByIDResult, f.getUserByIDErr
 }
 func (f *fakeQuerier) CreateUser(ctx context.Context, arg models.CreateUserParams) (models.User, error) {
+	f.createUserArg = arg
 	return f.createUserResult, f.createUserErr
 }
 func (f *fakeQuerier) CreateEncryption(ctx context.Context, arg models.CreateEncryptionParams) (models.UserEncryption, error) {
@@ -95,6 +100,12 @@ func validSignupBody() SignupBody {
 		},
 		EncryptedMasterKeyPW: "encrypted-key-pw-blob",
 	}
+}
+
+func signupBodyWithEmail(email string) SignupBody {
+	body := validSignupBody()
+	body.Email = email
+	return body
 }
 func testConfig() *config.Config {
 	fg := &config.Config{
@@ -177,15 +188,23 @@ func TestSignin(t *testing.T) {
 }
 
 func TestSignup(t *testing.T) {
+	successUser := models.User{
+		ID:        uuid.New(),
+		Email:     "test@example.com",
+		Moniker:   sql.NullString{String: "tester", Valid: true},
+		CreatedAt: time.Now(),
+	}
+
 	tests := []struct {
 		name       string
 		q          *fakeQuerier
 		body       SignupBody
 		wantStatus int
+		check      func(t *testing.T, q *fakeQuerier, w *httptest.ResponseRecorder)
 	}{
 		{
 			name:       "email already exists",
-			q:          &fakeQuerier{getUserErr: nil}, // GetUserByEmail succeeds -> exists
+			q:          &fakeQuerier{getUserResult: successUser},
 			body:       validSignupBody(),
 			wantStatus: http.StatusBadRequest,
 		},
@@ -203,15 +222,38 @@ func TestSignup(t *testing.T) {
 		},
 		{
 			name:       "create encryption fails, rolls back user",
-			q:          &fakeQuerier{getUserErr: sql.ErrNoRows, createUserResult: models.User{ID: uuid.New()}, createEncErr: errors.New("boom")},
+			q:          &fakeQuerier{getUserErr: sql.ErrNoRows, createUserResult: successUser, createEncErr: errors.New("boom")},
 			body:       validSignupBody(),
 			wantStatus: http.StatusInternalServerError,
+			check: func(t *testing.T, q *fakeQuerier, w *httptest.ResponseRecorder) {
+				assert.Equal(t, successUser.ID, q.deletedUserID)
+			},
 		},
 		{
-			name:       "success",
-			q:          &fakeQuerier{getUserErr: sql.ErrNoRows, createUserResult: models.User{ID: uuid.New(), Email: "a@b.com", CreatedAt: time.Now()}},
-			body:       validSignupBody(),
+			name:       "success normalizes email and issues tokens",
+			q:          &fakeQuerier{getUserErr: sql.ErrNoRows, createUserResult: successUser},
+			body:       signupBodyWithEmail("Test@Example.COM"),
 			wantStatus: http.StatusCreated,
+			check: func(t *testing.T, q *fakeQuerier, w *httptest.ResponseRecorder) {
+				assert.Equal(t, "test@example.com", q.getUserEmailArg)
+				assert.Equal(t, "test@example.com", q.createUserArg.Email)
+				assert.Equal(t, sql.NullString{String: "tester", Valid: true}, q.createUserArg.Moniker)
+				assert.NotEqual(t, "supersecretpassword", q.createUserArg.PasswordHash)
+				assert.Equal(t, nil, bcrypt.CompareHashAndPassword([]byte(q.createUserArg.PasswordHash), []byte("supersecretpassword")))
+
+				var envelope struct {
+					Success bool           `json:"success"`
+					Data    SignupResponse `json:"data"`
+				}
+				assert.Equal(t, nil, json.Unmarshal(w.Body.Bytes(), &envelope))
+				assert.Equal(t, true, envelope.Success)
+				assert.Equal(t, successUser.ID.String(), envelope.Data.User.ID)
+				assert.Equal(t, successUser.Email, envelope.Data.User.Email)
+				assert.Equal(t, "tester", envelope.Data.User.Moniker)
+				assert.Equal(t, successUser.CreatedAt.Format(time.RFC3339), envelope.Data.User.CreatedAt)
+				assert.NotEqual(t, "", envelope.Data.AccessToken)
+				assert.NotEqual(t, "", envelope.Data.RefreshToken)
+			},
 		},
 		{
 			name:       "invalid body — missing password",
@@ -237,6 +279,9 @@ func TestSignup(t *testing.T) {
 			h.Signup(c)
 
 			assert.Equal(t, tt.wantStatus, w.Code)
+			if tt.check != nil {
+				tt.check(t, tt.q, w)
+			}
 		})
 	}
 }
