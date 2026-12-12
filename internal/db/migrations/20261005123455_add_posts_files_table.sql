@@ -8,7 +8,6 @@ CREATE TABLE post_files (
     object_key              TEXT NOT NULL UNIQUE,     -- MinIO key, e.g. posts/{post_id}/{uuid}
     mime_type               TEXT NOT NULL,            -- image/jpeg, video/mp4, audio/mpeg…
     file_size               BIGINT NOT NULL,          -- size of the *ciphertext*
-    encrypted_file_key      TEXT NOT NULL,           -- File Key wrapped by Entry Key
 
     created_at              TIMESTAMPTZ NOT NULL DEFAULT now(),
 
