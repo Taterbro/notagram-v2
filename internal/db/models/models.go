@@ -24,14 +24,13 @@ type Post struct {
 }
 
 type PostFile struct {
-	ID               uuid.UUID
-	PostID           uuid.UUID
-	FileIndex        int32
-	ObjectKey        string
-	MimeType         string
-	FileSize         int64
-	EncryptedFileKey string
-	CreatedAt        time.Time
+	ID        uuid.UUID
+	PostID    uuid.UUID
+	FileIndex int32
+	ObjectKey string
+	MimeType  string
+	FileSize  int64
+	CreatedAt time.Time
 }
 
 type User struct {
