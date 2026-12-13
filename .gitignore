@@ -31,6 +31,9 @@ docs.md
 Notagram-API-Design.md
 notagram-database-design.sql
 
+# minio stuff
+minio/minio.license
+
 # Editor/IDE
 # .idea/
 # .vscode/

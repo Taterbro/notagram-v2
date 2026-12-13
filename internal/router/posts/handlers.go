@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"log/slog"
+	"mime/multipart"
 	"net/http"
 	"time"
 
@@ -76,4 +77,22 @@ func (h Handler) CreatePost(c *gin.Context) {
 	}
 
 	api.Success(c, http.StatusCreated, nil)
+}
+
+type AddFileBody struct {
+	PostID    string                `form:"file_id" binding:"required"`
+	FileIndex int                   `form:"file_index" binding:"required"`
+	MimeType  string                `form:"mime_type" binding:"required"`
+	FileSize  int                   `form:"file_size" binding:"required"`
+	File      *multipart.FileHeader `form:"file" binding:"required"`
+}
+
+func (h Handler) AddFile(c *gin.Context) {
+	var req AddFileBody
+	if err := c.ShouldBindJSON(&req); err != nil {
+		errs := utils.FormatValidationErrors(err)
+		api.Error(c, http.StatusBadRequest, "invalid body", errs)
+		return
+	}
+
 }
