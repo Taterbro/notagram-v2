@@ -33,7 +33,7 @@ notagram-database-design.sql
 
 # minio stuff
 minio/minio.license
-minio/data/.minio.sys/*
+minio/data/
 
 # Editor/IDE
 # .idea/
